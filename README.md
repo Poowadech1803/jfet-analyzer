@@ -44,9 +44,15 @@ python -m pip install -r requirements.txt
 python main.py transfer --idss 8 --vp -4
 ```
 
+ถ้าต้องการให้มาร์กจุด Q-point บนกราฟด้วย ให้ใส่พารามิเตอร์ bias เพิ่ม:
+
+```bash
+python main.py transfer --idss 8 --vp -4 --vdd 15 --rd 2 --rs 1
+```
+
 ผลลัพธ์:
 - แสดงตาราง `VGS (V)` และ `ID (mA)`
-- บันทึกกราฟที่ `outputs/transfer_curve.png`
+- บันทึกกราฟที่ `outputs/transfer_curve.png` (และเปิดกราฟขึ้นหน้าจออัตโนมัติ)
 
 ### 2) Self-Bias Q-point
 

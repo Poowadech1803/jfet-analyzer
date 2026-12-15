@@ -54,13 +54,42 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         vgs = [p["vgs_v"] for p in points]
         ids = [p["id_ma"] for p in points]
         plt.figure(figsize=(7, 4.5))
-        plt.plot(vgs, ids, marker="o", linewidth=1.8, markersize=3.5, color="#0b6b63")
+        plt.plot(vgs, ids, marker="o", linewidth=1.8, markersize=3.5, color="#0b6b63", label="Shockley curve")
+
+        # Optional: mark Q-point on the transfer curve when bias params are provided.
+        q_result = None
+        vdd = getattr(args, "vdd", None)
+        rd = getattr(args, "rd", None)
+        rs = getattr(args, "rs", None)
+        if vdd is not None and rd is not None and rs is not None:
+            q_result = solve_self_bias(vdd, rd, rs, args.idss, args.vp)
+            if q_result.idq_ma is not None and q_result.vgsq_v is not None:
+                plt.scatter([q_result.vgsq_v], [q_result.idq_ma], color="#c0392b", s=70, zorder=5, label="Q-point")
+                plt.annotate(
+                    f"Q ({q_result.vgsq_v:.2f} V, {q_result.idq_ma:.2f} mA)\n{q_result.status}",
+                    xy=(q_result.vgsq_v, q_result.idq_ma),
+                    xytext=(10, -25),
+                    textcoords="offset points",
+                    fontsize=9,
+                    bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8),
+                    arrowprops=dict(arrowstyle="->", color="#555"),
+                )
+                print()
+                print("Q-point (for plot):")
+                print(f"  IDQ  = {q_result.idq_ma:.6f} mA")
+                print(f"  VGSQ = {q_result.vgsq_v:.6f} V")
+                print(f"  VDSQ = {q_result.vdsq_v:.6f} V")
+                print(f"  Status: {q_result.status}")
+                print(f"  {q_result.message}")
+
         plt.title(f"N-channel JFET Transfer Curve (IDSS={args.idss} mA, VP={args.vp} V)")
         plt.xlabel("VGS (V)")
         plt.ylabel("ID (mA)")
         plt.grid(True, alpha=0.3)
         plt.xlim(min(vgs), max(vgs))
         plt.ylim(bottom=0)
+        if q_result is not None:
+            plt.legend()
         plt.tight_layout()
 
         out_dir = os.path.join(PROJECT_ROOT, "outputs")
@@ -165,6 +194,9 @@ def build_parser() -> argparse.ArgumentParser:
     pt.add_argument("--idss", type=float, required=True, help="IDSS in mA")
     pt.add_argument("--vp", type=float, required=True, help="VP (VGS(off)) in V, negative for N-channel")
     pt.add_argument("--step", type=float, default=0.1, help="VGS step in V (default: 0.1)")
+    pt.add_argument("--vdd", type=float, default=None, help="(optional) VDD in V to mark Q-point")
+    pt.add_argument("--rd", type=float, default=None, help="(optional) RD in kOhm to mark Q-point")
+    pt.add_argument("--rs", type=float, default=None, help="(optional) RS in kOhm to mark Q-point")
     pt.set_defaults(func=cmd_transfer)
 
     pb = sub.add_parser("bias", help="Solve self-bias Q-point")
