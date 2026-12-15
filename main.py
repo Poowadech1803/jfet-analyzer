@@ -70,16 +70,17 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         print()
         print(f"Plot saved to: {out_path}")
 
-        backend = matplotlib.get_backend().lower()
-        if "agg" in backend:
-            print("Interactive plot window not available; opening the saved PNG instead.")
-            try:
-                os.startfile(out_path)  # Windows
-            except Exception:
-                pass
-        else:
-            print("Showing plot window... (close the window to continue)")
-            plt.show()
+        # Always open the saved graph on screen (works on Windows).
+        print("Opening graph...")
+        try:
+            os.startfile(out_path)  # Windows
+        except Exception:
+            # Fallback for non-Windows or if startfile is unavailable
+            backend = matplotlib.get_backend().lower()
+            if "agg" not in backend:
+                plt.show()
+            else:
+                print("Could not open graph window automatically. Please open the PNG file manually.")
     except Exception as e:
         print()
         print(f"WARNING: Could not generate plot ({e}).")
