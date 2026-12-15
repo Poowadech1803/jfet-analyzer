@@ -64,10 +64,15 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         if vdd is not None and rd is not None and rs is not None:
             q_result = solve_self_bias(vdd, rd, rs, args.idss, args.vp)
             if q_result.idq_ma is not None and q_result.vgsq_v is not None:
-                plt.scatter([q_result.vgsq_v], [q_result.idq_ma], color="#c0392b", s=70, zorder=5, label="Q-point")
+                q_vgs = q_result.vgsq_v
+                q_id = q_result.idq_ma
+                # guide lines through Q-point
+                plt.plot([q_vgs, q_vgs], [0, q_id], linestyle="--", color="#888888", linewidth=1)
+                plt.plot([min(vgs), q_vgs], [q_id, q_id], linestyle="--", color="#888888", linewidth=1)
+                plt.scatter([q_vgs], [q_id], color="#c0392b", s=70, zorder=5, label="Q-point")
                 plt.annotate(
-                    f"Q ({q_result.vgsq_v:.2f} V, {q_result.idq_ma:.2f} mA)\n{q_result.status}",
-                    xy=(q_result.vgsq_v, q_result.idq_ma),
+                    f"Q ({q_vgs:.2f} V, {q_id:.2f} mA)\n{q_result.status}",
+                    xy=(q_vgs, q_id),
                     xytext=(10, -25),
                     textcoords="offset points",
                     fontsize=9,
