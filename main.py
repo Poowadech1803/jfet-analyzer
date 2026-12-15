@@ -39,6 +39,16 @@ def cmd_transfer(args: argparse.Namespace) -> int:
 
     # Plot
     try:
+        import matplotlib
+
+        # Ensure an interactive backend when possible (so plt.show() opens a window).
+        if "agg" in matplotlib.get_backend().lower():
+            for candidate in ("TkAgg", "Qt5Agg", "QtAgg", "WXAgg"):
+                try:
+                    matplotlib.use(candidate, force=True)
+                    break
+                except Exception:
+                    continue
         import matplotlib.pyplot as plt
 
         vgs = [p["vgs_v"] for p in points]
@@ -59,8 +69,17 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         plt.savefig(out_path, dpi=150)
         print()
         print(f"Plot saved to: {out_path}")
-        print("Showing plot window... (close the window to continue)")
-        plt.show()
+
+        backend = matplotlib.get_backend().lower()
+        if "agg" in backend:
+            print("Interactive plot window not available; opening the saved PNG instead.")
+            try:
+                os.startfile(out_path)  # Windows
+            except Exception:
+                pass
+        else:
+            print("Showing plot window... (close the window to continue)")
+            plt.show()
     except Exception as e:
         print()
         print(f"WARNING: Could not generate plot ({e}).")
