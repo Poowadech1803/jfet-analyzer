@@ -72,15 +72,40 @@ def cmd_transfer(args: argparse.Namespace) -> int:
 
         # Always open the saved graph on screen (works on Windows).
         print("Opening graph...")
+        opened = False
+        # Method 1: PowerShell Start-Process (reliable on Windows)
         try:
-            os.startfile(out_path)  # Windows
+            import subprocess
+            r = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", f'Start-Process -FilePath "{out_path}"'],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode == 0:
+                opened = True
         except Exception:
-            # Fallback for non-Windows or if startfile is unavailable
+            pass
+        # Method 2: os.startfile
+        if not opened:
+            try:
+                os.startfile(out_path)  # type: ignore[attr-defined]
+                opened = True
+            except Exception:
+                pass
+        # Method 3: explorer
+        if not opened:
+            try:
+                import subprocess
+                subprocess.Popen(["explorer", out_path])
+                opened = True
+            except Exception:
+                pass
+        if not opened:
             backend = matplotlib.get_backend().lower()
             if "agg" not in backend:
                 plt.show()
             else:
-                print("Could not open graph window automatically. Please open the PNG file manually.")
+                print(f"Could not open graph window automatically. Open this file manually: {out_path}")
     except Exception as e:
         print()
         print(f"WARNING: Could not generate plot ({e}).")
