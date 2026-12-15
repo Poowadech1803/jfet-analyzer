@@ -1,0 +1,147 @@
+"""CLI entry point for JFET Analyzer (Lab 05).
+
+Examples:
+  python main.py transfer --idss 8 --vp -4
+  python main.py bias --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4
+  python main.py demo
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+# Make src importable when running from project root.
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from src.jfet_model import transfer_curve, validate_jfet_params
+from src.self_bias import solve_self_bias
+
+
+def cmd_transfer(args: argparse.Namespace) -> int:
+    params = validate_jfet_params(args.idss, args.vp)
+    if not params.ok:
+        print(f"ERROR: {params.message}")
+        return 1
+
+    points = transfer_curve(args.idss, args.vp, step_v=args.step)
+    print("=== JFET Transfer Characteristic (N-channel, Shockley) ===")
+    print(f"Input: IDSS = {args.idss} mA, VP = {args.vp} V")
+    print("Model: ID = IDSS * (1 - VGS/VP)^2 for VP <= VGS <= 0; ID=0 for VGS <= VP")
+    print()
+    print(f"{'VGS (V)':>10} {'ID (mA)':>12}")
+    print("-" * 24)
+    for p in points:
+        print(f"{p['vgs_v']:>10.2f} {p['id_ma']:>12.4f}")
+
+    # Plot
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        vgs = [p["vgs_v"] for p in points]
+        ids = [p["id_ma"] for p in points]
+        plt.figure(figsize=(7, 4.5))
+        plt.plot(vgs, ids, marker="o", linewidth=1.8, markersize=3.5, color="#0b6b63")
+        plt.title(f"N-channel JFET Transfer Curve (IDSS={args.idss} mA, VP={args.vp} V)")
+        plt.xlabel("VGS (V)")
+        plt.ylabel("ID (mA)")
+        plt.grid(True, alpha=0.3)
+        plt.xlim(min(vgs), max(vgs))
+        plt.ylim(bottom=0)
+        plt.tight_layout()
+
+        out_dir = os.path.join(PROJECT_ROOT, "outputs")
+        os.makedirs(out_dir, exist_ok=True)
+        out_path = os.path.join(out_dir, "transfer_curve.png")
+        plt.savefig(out_path, dpi=150)
+        plt.close()
+        print()
+        print(f"Plot saved to: {out_path}")
+    except Exception as e:
+        print()
+        print(f"WARNING: Could not generate plot ({e}).")
+        print("Install matplotlib with: python -m pip install matplotlib")
+    return 0
+
+
+def cmd_bias(args: argparse.Namespace) -> int:
+    print("=== JFET Self-Bias Q-Point (N-channel) ===")
+    print(
+        "Input: "
+        f"VDD={args.vdd} V, RD={args.rd} kOhm, RS={args.rs} kOhm, "
+        f"IDSS={args.idss} mA, VP={args.vp} V"
+    )
+    print("Equations: VGS = -ID*RS, VS=ID*RS, VD=VDD-ID*RD, VDS=VDD-ID*(RD+RS)")
+    print("Saturation check: VDS >= VGS - VP")
+    print()
+
+    result = solve_self_bias(args.vdd, args.rd, args.rs, args.idss, args.vp)
+
+    if result.idq_ma is not None:
+        print(f"IDQ  = {result.idq_ma:.6f} mA")
+        print(f"VGSQ = {result.vgsq_v:.6f} V")
+        print(f"VS   = {result.vs_v:.6f} V")
+        print(f"VD   = {result.vd_v:.6f} V")
+        print(f"VDSQ = {result.vdsq_v:.6f} V")
+        print(f"Check (VGS - VP) = {(result.vgsq_v - args.vp):.6f} V")
+    print(f"Status: {result.status}")
+    print(f"Message: {result.message}")
+    return 0 if result.valid else 2
+
+
+def cmd_demo(_: argparse.Namespace) -> int:
+    print("========== DEMO: Transfer (IDSS=8 mA, VP=-4 V) ==========")
+    demo_transfer = argparse.Namespace(idss=8.0, vp=-4.0, step=0.5)
+    cmd_transfer(demo_transfer)
+
+    print()
+    print("========== DEMO: Self-Bias Case J4 (VDD=15V, RD=2k, RS=1k, IDSS=8mA, VP=-4V) ==========")
+    cmd_bias(argparse.Namespace(vdd=15.0, rd=2.0, rs=1.0, idss=8.0, vp=-4.0))
+
+    print()
+    print("========== DEMO: Self-Bias Case J5 (VDD=6V, others same) ==========")
+    cmd_bias(argparse.Namespace(vdd=6.0, rd=2.0, rs=1.0, idss=8.0, vp=-4.0))
+
+    print()
+    print("========== DEMO: Invalid case (VP >= 0) ==========")
+    cmd_bias(argparse.Namespace(vdd=15.0, rd=2.0, rs=1.0, idss=8.0, vp=4.0))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="JFET Analyzer (N-channel, DC)")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    pt = sub.add_parser("transfer", help="Generate transfer curve data and plot")
+    pt.add_argument("--idss", type=float, required=True, help="IDSS in mA")
+    pt.add_argument("--vp", type=float, required=True, help="VP (VGS(off)) in V, negative for N-channel")
+    pt.add_argument("--step", type=float, default=0.1, help="VGS step in V (default: 0.1)")
+    pt.set_defaults(func=cmd_transfer)
+
+    pb = sub.add_parser("bias", help="Solve self-bias Q-point")
+    pb.add_argument("--vdd", type=float, required=True, help="VDD in V")
+    pb.add_argument("--rd", type=float, required=True, help="RD in kOhm")
+    pb.add_argument("--rs", type=float, required=True, help="RS in kOhm")
+    pb.add_argument("--idss", type=float, required=True, help="IDSS in mA")
+    pb.add_argument("--vp", type=float, required=True, help="VP (VGS(off)) in V, negative")
+    pb.set_defaults(func=cmd_bias)
+
+    pd = sub.add_parser("demo", help="Run demo cases used in validation")
+    pd.set_defaults(func=cmd_demo)
+
+    return p
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
