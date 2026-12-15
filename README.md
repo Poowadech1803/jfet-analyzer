@@ -38,6 +38,12 @@ python -m pip install -r requirements.txt
 
 ## วิธีรัน
 
+### 0) ไฟล์ `.exe` (รันบน Windows)
+
+ดับเบิลคลิก `JFETAnalyzer.exe` ได้เลย — โปรแกรมจะเปิดกราฟ Transfer พร้อมจุด Q-point ค่าเริ่มต้นโดยอัตโนมัติโดยไม่ต้องพิมพ์คำสั่ง
+
+หรือรันผ่าน PowerShell พร้อมคำสั่งได้เหมือน `python` (ดูด้านล่าง)
+
 ### 1) Transfer Curve (สร้างตาราง + กราฟ)
 
 ```bash

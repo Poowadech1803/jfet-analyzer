@@ -44,15 +44,6 @@ def cmd_transfer(args: argparse.Namespace) -> int:
     # Plot
     try:
         import matplotlib
-
-        # Ensure an interactive backend when possible (so plt.show() opens a window).
-        if "agg" in matplotlib.get_backend().lower():
-            for candidate in ("TkAgg", "Qt5Agg", "QtAgg", "WXAgg"):
-                try:
-                    matplotlib.use(candidate, force=True)
-                    break
-                except Exception:
-                    continue
         import matplotlib.pyplot as plt
 
         vgs = [p["vgs_v"] for p in points]
@@ -196,8 +187,13 @@ def cmd_demo(_: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="JFET Analyzer (N-channel, DC)")
-    sub = p.add_subparsers(dest="command", required=True)
+    p = argparse.ArgumentParser(
+        description=(
+            "JFET Analyzer (N-channel, DC). "
+            "If no command is given, opens the default transfer graph with a Q-point."
+        )
+    )
+    sub = p.add_subparsers(dest="command", required=False)
 
     pt = sub.add_parser("transfer", help="Generate transfer curve data and plot")
     pt.add_argument("--idss", type=float, required=True, help="IDSS in mA")
@@ -225,6 +221,19 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if getattr(args, "command", None) is None:
+        # Double-click / no-argument launch: show the default graph immediately.
+        print("No command given - opening the default transfer graph with Q-point.")
+        args = argparse.Namespace(
+            command="transfer",
+            idss=8.0,
+            vp=-4.0,
+            step=0.1,
+            vdd=15.0,
+            rd=2.0,
+            rs=1.0,
+            func=cmd_transfer,
+        )
     return args.func(args)
 
 
