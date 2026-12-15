@@ -39,8 +39,6 @@ def cmd_transfer(args: argparse.Namespace) -> int:
 
     # Plot
     try:
-        import matplotlib
-        matplotlib.use("Agg")
         import matplotlib.pyplot as plt
 
         vgs = [p["vgs_v"] for p in points]
@@ -59,9 +57,10 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         os.makedirs(out_dir, exist_ok=True)
         out_path = os.path.join(out_dir, "transfer_curve.png")
         plt.savefig(out_path, dpi=150)
-        plt.close()
         print()
         print(f"Plot saved to: {out_path}")
+        print("Showing plot window... (close the window to continue)")
+        plt.show()
     except Exception as e:
         print()
         print(f"WARNING: Could not generate plot ({e}).")
